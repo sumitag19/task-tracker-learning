@@ -44,4 +44,13 @@ def test_get_task_by_id_returns_the_task():
 def test_get_missing_task_returns_404():
     response = client.get("/tasks/302")
 
-    assert response.status_code == 404    
+    assert response.status_code == 404   
+
+
+def test_delete_task_returns_success():
+    created = client.post("/tasks", json={"title": "Call bank"}).json()
+    task_id = created["id"]
+
+    response = client.delete(f"/tasks/{task_id}")
+    # print(repr(response.text))
+    assert response.status_code == 204       
