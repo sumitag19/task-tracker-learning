@@ -44,4 +44,29 @@ def test_get_task_by_id_returns_the_task():
 def test_get_missing_task_returns_404():
     response = client.get("/tasks/302")
 
-    assert response.status_code == 404    
+    assert response.status_code == 404   
+
+
+def test_delete_task_returns_success():
+    created = client.post("/tasks", json={"title": "Call bank"}).json()
+    task_id = created["id"]
+
+    response = client.delete(f"/tasks/{task_id}")
+    # print(repr(response.text))
+    assert response.status_code == 204     
+
+
+def test_new_task_after_delete_gets_unique_id():
+    created = client.post("/tasks", json={"title": "Call bank"}).json()
+    a_task_id = created["id"]
+
+    created = client.post("/tasks", json={"title": "Call so bank"}).json()
+    b_task_id = created["id"]   
+    response = client.delete(f"/tasks/{a_task_id}")
+  
+    created = client.post("/tasks", json={"title": "Call so not bank"}).json()
+    c_task_id = created["id"]  
+
+    assert c_task_id != b_task_id
+
+    assert response.status_code == 204       
