@@ -1,22 +1,29 @@
-"""Entry point for the Task Tracker API.
-
-Run locally with:
-    uvicorn app.main:app --reload
-Then open http://127.0.0.1:8000/docs for the interactive API docs.
-"""
-
 from fastapi import FastAPI
 
-# `app` is the object uvicorn looks for. The title and version
-# show up on the auto-generated /docs page.
+from app.models import Task, TaskCreate  # NEW: the order forms
+
 app = FastAPI(title="Task Tracker API", version="0.1.0")
+
+# NEW: our "storage shelf". A plain Python list that lives in memory.
+# It's wiped every time the server restarts. A real database comes in phase 4.
+tasks: list[Task] = []
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    """Liveness check.
-
-    Load balancers and Azure App Service call an endpoint like this to
-    confirm the app is up. It must be cheap and never touch a database.
-    """
+    """Liveness check. Returns status and app version."""
     return {"status": "ok", "version": app.version}
+
+
+# NEW: create a task
+@app.post("/tasks", status_code=201)
+def create_task(new_task: TaskCreate) -> Task:
+    task = Task(id=len(tasks) + 1, **new_task.model_dump())
+    tasks.append(task)
+    return task
+
+
+# NEW: list all tasks
+@app.get("/tasks")
+def list_tasks() -> list[Task]:
+    return tasks
