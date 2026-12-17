@@ -39,3 +39,9 @@ def test_get_task_by_id_returns_the_task():
 
     assert response.status_code == 200
     assert response.json()["title"] == "Call bank"    
+
+
+def test_get_missing_task_returns_404():
+    response = client.get("/tasks/302")
+
+    assert response.status_code == 404    
