@@ -19,4 +19,4 @@ def health() -> dict[str, str]:
     Load balancers and Azure App Service call an endpoint like this to
     confirm the app is up. It must be cheap and never touch a database.
     """
-    return {"status": "ok"}
+    return {"status": "ok", "version": app.version}
