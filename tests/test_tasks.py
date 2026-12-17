@@ -53,4 +53,20 @@ def test_delete_task_returns_success():
 
     response = client.delete(f"/tasks/{task_id}")
     # print(repr(response.text))
+    assert response.status_code == 204     
+
+
+def test_new_task_after_delete_gets_unique_id():
+    created = client.post("/tasks", json={"title": "Call bank"}).json()
+    a_task_id = created["id"]
+
+    created = client.post("/tasks", json={"title": "Call so bank"}).json()
+    b_task_id = created["id"]   
+    response = client.delete(f"/tasks/{a_task_id}")
+  
+    created = client.post("/tasks", json={"title": "Call so not bank"}).json()
+    c_task_id = created["id"]  
+
+    assert c_task_id != b_task_id
+
     assert response.status_code == 204       
