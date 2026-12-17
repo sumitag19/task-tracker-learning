@@ -29,3 +29,13 @@ def test_empty_title_is_rejected():
     response = client.post("/tasks", json={"title": ""})
 
     assert response.status_code == 422
+
+
+def test_get_task_by_id_returns_the_task():
+    created = client.post("/tasks", json={"title": "Call bank"}).json()
+    task_id = created["id"]
+
+    response = client.get(f"/tasks/{task_id}")
+
+    assert response.status_code == 200
+    assert response.json()["title"] == "Call bank"    
