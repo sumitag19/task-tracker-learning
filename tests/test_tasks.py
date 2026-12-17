@@ -70,3 +70,16 @@ def test_new_task_after_delete_gets_unique_id():
     assert c_task_id != b_task_id
 
     assert response.status_code == 204       
+
+
+def test_patch_marks_task_done_and_keeps_title():
+    created = client.post("/tasks", json={"title": "Pay rent"}).json()
+    task_id = created["id"]
+  
+    response = client.patch(f"/tasks/{task_id}",json={"done":True})
+        
+    body = response.json()
+    
+    assert body["done"] is True
+    assert body["title"] == "Pay rent"
+    assert response.status_code == 200      
