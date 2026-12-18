@@ -57,6 +57,5 @@ def update_task(task_id: int, update: TaskUpdate) -> Task:
                 task.title = update.title
             if update.done is not None:
                 task.done = update.done
-                # write the same 2 lines for done
             return task
     raise HTTPException(status_code=404, detail="Task not found")
