@@ -1,10 +1,12 @@
 from fastapi.testclient import TestClient
 
 from app.main import app
-import json
+
 client = TestClient(app)
 import pytest
+
 from app import main
+
 
 @pytest.fixture(autouse=True)
 def reset_state():
@@ -25,10 +27,6 @@ def test_create_task_returns_422_and_the_task():
     response = client.post("/tasks", json={"title": "Buy"})
 
     assert response.status_code == 422
-    # body = response.json()
-    # assert body["title"] == "Buy milk"
-    # assert body["done"] is False
-    # assert isinstance(body["id"], int)
 
 def test_created_task_appears_in_list():
     client.post("/tasks", json={"title": "Read book"})
@@ -132,7 +130,6 @@ def test_patch_with_missing_id_rejected():
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Task not found"}      
-    print(json.dumps(response.json(), indent=2))  
 
 def test_patch_with_422_rejected():
 
