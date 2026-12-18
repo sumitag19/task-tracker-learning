@@ -38,13 +38,13 @@ def test_get_task_by_id_returns_the_task():
     response = client.get(f"/tasks/{task_id}")
 
     assert response.status_code == 200
-    assert response.json()["title"] == "Call bank"    
+    assert response.json()["title"] == "Call bank"
 
 
 def test_get_missing_task_returns_404():
     response = client.get("/tasks/302")
 
-    assert response.status_code == 404   
+    assert response.status_code == 404
 
 
 def test_delete_task_returns_success():
@@ -53,7 +53,7 @@ def test_delete_task_returns_success():
 
     response = client.delete(f"/tasks/{task_id}")
     # print(repr(response.text))
-    assert response.status_code == 204     
+    assert response.status_code == 204
 
 
 def test_new_task_after_delete_gets_unique_id():
@@ -61,12 +61,53 @@ def test_new_task_after_delete_gets_unique_id():
     a_task_id = created["id"]
 
     created = client.post("/tasks", json={"title": "Call so bank"}).json()
-    b_task_id = created["id"]   
+    b_task_id = created["id"]
     response = client.delete(f"/tasks/{a_task_id}")
-  
+
     created = client.post("/tasks", json={"title": "Call so not bank"}).json()
-    c_task_id = created["id"]  
+    c_task_id = created["id"]
 
     assert c_task_id != b_task_id
 
-    assert response.status_code == 204       
+    assert response.status_code == 204
+
+
+def test_patch_marks_task_done_and_keeps_title():
+    created = client.post("/tasks", json={"title": "Pay rent"}).json()
+    task_id = created["id"]
+
+    response = client.patch(f"/tasks/{task_id}", json={"done": True})
+
+    body = response.json()
+
+    assert body["done"] is True
+    assert body["title"] == "Pay rent"
+    assert response.status_code == 200
+
+
+def test_patch_marks_task_done_and_change_title():
+    created = client.post("/tasks", json={"title": "Pay rent"}).json()
+    task_id = created["id"]
+
+    response = client.patch(f"/tasks/{task_id}", json={"title": "Do not change rent"})
+
+    body = response.json()
+
+    assert body["done"] is False
+    assert body["title"] == "Do not change rent"
+    assert response.status_code == 200
+
+def test_patch_with_blank_title_is_rejected():
+    created = client.post("/tasks", json={"title": "Pay rent"}).json()
+    task_id = created["id"]
+
+    response = client.patch(f"/tasks/{task_id}", json={"title": ""})
+
+    assert response.status_code == 422
+    body = response.json()
+    assert response.json()["detail"][0]["loc"] == ["body", "title"]
+
+    unchanged = client.get(f"/tasks/{task_id}").json()
+    assert unchanged["title"] == "Pay rent"
+
+        
