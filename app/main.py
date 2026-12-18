@@ -18,10 +18,17 @@ def health() -> dict[str, str]:
 
 
 # NEW: create a task
-@app.post("/tasks", status_code=201)
+# @app.post("/tasks", status_code=201)
+# def create_task(new_task: TaskCreate) -> Task:
+#     global next_id
+#     task = Task(id=next_id, **new_task.model_dump())
+#     next_id = next_id + 1
+#     tasks.append(task)
+#     return task
+@app.post("/tasks",status_code=201)
 def create_task(new_task: TaskCreate) -> Task:
     global next_id
-    task = Task(id=next_id, **new_task.model_dump())
+    task=Task(id=next_id, **new_task.model_dump())
     next_id = next_id + 1
     tasks.append(task)
     return task
@@ -42,7 +49,7 @@ def get_task(task_id: int) -> Task:
 
 @app.delete("/tasks/{task_id}", status_code=204)
 def delete_task(task_id: int) -> None:
-    for task in tasks:
+    for task in tasks:  
         if task.id == task_id:
             tasks.remove(task)
             return

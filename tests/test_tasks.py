@@ -79,7 +79,7 @@ def test_patch_marks_task_done_and_keeps_title():
     response = client.patch(f"/tasks/{task_id}",json={"done":True})
         
     body = response.json()
-    
+
     assert body["done"] is True
     assert body["title"] == "Pay rent"
     assert response.status_code == 200      
