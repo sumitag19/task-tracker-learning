@@ -1,6 +1,7 @@
 
-from app.models import Task, TaskCreate, TaskUpdate  # NEW: the order forms
 from fastapi import FastAPI, HTTPException
+
+from app.models import Task, TaskCreate, TaskUpdate  # NEW: the order forms
 
 app = FastAPI(title="Task Tracker API", version="0.1.0")
 
@@ -57,6 +58,5 @@ def update_task(task_id: int, update: TaskUpdate) -> Task:
                 task.title = update.title
             if update.done is not None:
                 task.done = update.done
-                # write the same 2 lines for done
             return task
     raise HTTPException(status_code=404, detail="Task not found")

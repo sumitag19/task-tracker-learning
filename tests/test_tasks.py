@@ -3,6 +3,15 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 client = TestClient(app)
+import pytest
+
+from app import main
+
+
+@pytest.fixture(autouse=True)
+def reset_state():
+    main.tasks.clear()    # empty the list
+    main.next_id = 1      # back to the starting id
 
 
 def test_create_task_returns_201_and_the_task():
@@ -14,6 +23,10 @@ def test_create_task_returns_201_and_the_task():
     assert body["done"] is False
     assert isinstance(body["id"], int)
 
+def test_create_task_returns_422_and_the_task():
+    response = client.post("/tasks", json={"title": "Buy"})
+
+    assert response.status_code == 422
 
 def test_created_task_appears_in_list():
     client.post("/tasks", json={"title": "Read book"})
@@ -79,10 +92,10 @@ def test_patch_marks_task_done_and_keeps_title():
     response = client.patch(f"/tasks/{task_id}", json={"done": True})
 
     body = response.json()
-
+    assert response.status_code == 200
     assert body["done"] is True
     assert body["title"] == "Pay rent"
-    assert response.status_code == 200
+    
 
 
 def test_patch_marks_task_done_and_change_title():
@@ -90,12 +103,12 @@ def test_patch_marks_task_done_and_change_title():
     task_id = created["id"]
 
     response = client.patch(f"/tasks/{task_id}", json={"title": "Do not change rent"})
-
+    
+    assert response.status_code == 200
     body = response.json()
-
     assert body["done"] is False
     assert body["title"] == "Do not change rent"
-    assert response.status_code == 200
+   
 
 def test_patch_with_blank_title_is_rejected():
     created = client.post("/tasks", json={"title": "Pay rent"}).json()
@@ -110,4 +123,30 @@ def test_patch_with_blank_title_is_rejected():
     unchanged = client.get(f"/tasks/{task_id}").json()
     assert unchanged["title"] == "Pay rent"
 
-        
+
+def test_patch_with_missing_id_rejected():
+
+    response = client.patch(f"/tasks/999", json={"id": None})
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Task not found"}      
+
+def test_patch_with_422_rejected():
+
+    response = client.post("/tasks", json={"title": "Pay"})
+
+    assert response.status_code == 422
+    # assert response.json() == {"detail": "Task not found"}      
+    # print(json.dumps(response.json(), indent=2))      
+
+def test_patch_title_shorter_than_5_is_rejected():
+    created = client.post("/tasks", json={"title": "Pay rent"}).json()
+    task_id = created["id"]
+
+    response = client.patch(f"/tasks/{task_id}", json={"title": "Buy"})
+
+    assert response.status_code == 422    
+
+def test_list_starts_empty():
+    response = client.get("/tasks")
+    assert response.json() == []
