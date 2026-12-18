@@ -3,6 +3,13 @@ from fastapi.testclient import TestClient
 from app.main import app
 import json
 client = TestClient(app)
+import pytest
+from app import main
+
+@pytest.fixture(autouse=True)
+def reset_state():
+    main.tasks.clear()    # empty the list
+    main.next_id = 1      # back to the starting id
 
 
 def test_create_task_returns_201_and_the_task():
@@ -126,3 +133,23 @@ def test_patch_with_missing_id_rejected():
     assert response.status_code == 404
     assert response.json() == {"detail": "Task not found"}      
     print(json.dumps(response.json(), indent=2))  
+
+def test_patch_with_422_rejected():
+
+    response = client.post("/tasks", json={"title": "Pay"})
+
+    assert response.status_code == 422
+    # assert response.json() == {"detail": "Task not found"}      
+    # print(json.dumps(response.json(), indent=2))      
+
+def test_patch_title_shorter_than_5_is_rejected():
+    created = client.post("/tasks", json={"title": "Pay rent"}).json()
+    task_id = created["id"]
+
+    response = client.patch(f"/tasks/{task_id}", json={"title": "Buy"})
+
+    assert response.status_code == 422    
+
+def test_list_starts_empty():
+    response = client.get("/tasks")
+    assert response.json() == []
