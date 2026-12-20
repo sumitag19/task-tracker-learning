@@ -1,15 +1,19 @@
-from fastapi import FastAPI, HTTPException
 import logging
 
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from app.models import Task, TaskCreate, TaskUpdate  # NEW: the order forms
+
 logging.basicConfig(
-    level = logging.INFO,
+    level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
 
 logger = logging.getLogger(__name__)
 logger.info("Task Tracker App starting")
 
-from app.models import Task, TaskCreate, TaskUpdate  # NEW: the order forms
+
 
 app = FastAPI(title="Task Tracker API", version="0.1.0")
 
@@ -18,11 +22,34 @@ app = FastAPI(title="Task Tracker API", version="0.1.0")
 tasks: list[Task] = []
 next_id = 1  # the next id to hand out; only ever increases
 
+class TaskNotFoundError(Exception):
+    def __init__(self, task_id: int):
+        self.task_id = task_id
+        super().__init__(f"Task {task_id} not found")
+
+def find_task(task_id: int) -> Task:
+    for task in tasks:
+        if task.id == task_id:
+            return task
+    raise TaskNotFoundError(task_id)
+
+@app.exception_handler(TaskNotFoundError)
+async def handle_task_not_found(request: Request, exc: TaskNotFoundError):
+    logger.warning("Task %s not found", exc.task_id)
+    return JSONResponse(status_code=404, content={"detail": "Task not found"})
+
+@app.exception_handler(Exception)
+async def handle_unexpected_error(request: Request, exc: Exception):
+    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"detail":"Internal Server Error"})
+
 
 @app.get("/health")
 def health() -> dict[str, str]:
     """Liveness check. Returns status and app version."""
     return {"status": "ok", "version": app.version}
+
+
 
 
 # NEW: create a task
@@ -32,7 +59,7 @@ def create_task(new_task: TaskCreate) -> Task:
     task = Task(id=next_id, **new_task.model_dump())
     next_id = next_id + 1
     tasks.append(task)
-    logger.info("Task Created: id=%s title=%s",task.id,task.title)
+    logger.info("Task Created: id=%s title=%s", task.id, task.title)
     return task
 
 
@@ -44,31 +71,52 @@ def list_tasks(done: bool | None = None) -> list[Task]:
     return [task for task in tasks if task.done == done]
 
 
+# @app.get("/tasks/{task_id}")
+# def get_task(task_id: int) -> Task:
+#     for task in tasks:
+#         if task.id == task_id:
+#             return task
+#     logger.warning("Task %s not found",task_id)    
+#     raise HTTPException(status_code=404, detail="Task not found")
+
 @app.get("/tasks/{task_id}")
 def get_task(task_id: int) -> Task:
-    for task in tasks:
-        if task.id == task_id:
-            return task
-    logger.warning("Task %s not found",task_id)    
-    raise HTTPException(status_code=404, detail="Task not found")
+    return find_task(task_id)
 
+# @app.delete("/tasks/{task_id}", status_code=204)
+# def delete_task(task_id: int) -> None:
+#     for task in tasks:
+#         if task.id == task_id:
+#             tasks.remove(task)
+#             return
+#     raise HTTPException(status_code=404, detail="Task not found")
 
 @app.delete("/tasks/{task_id}", status_code=204)
 def delete_task(task_id: int) -> None:
-    for task in tasks:
-        if task.id == task_id:
-            tasks.remove(task)
-            return
-    raise HTTPException(status_code=404, detail="Task not found")
+    task = find_task(task_id)
+    tasks.remove(task)
 
+# @app.patch("/tasks/{task_id}")
+# def update_task(task_id: int, update: TaskUpdate) -> Task:
+#     for task in tasks:
+#         if task.id == task_id:
+#             if update.title is not None:
+#                 task.title = update.title
+#             if update.done is not None:
+#                 task.done = update.done
+#             return task
+#     raise HTTPException(status_code=404, detail="Task not found")
 
 @app.patch("/tasks/{task_id}")
 def update_task(task_id: int, update: TaskUpdate) -> Task:
-    for task in tasks:
-        if task.id == task_id:
-            if update.title is not None:
-                task.title = update.title
-            if update.done is not None:
-                task.done = update.done
-            return task
-    raise HTTPException(status_code=404, detail="Task not found")
+    task = find_task(task_id)
+
+    if update.title is not None:
+        task.title = update.title
+    if update.done is not None:
+        task.done = update.done
+    return task
+
+# @app.get("/boom")
+# def boom():
+#     return 1 / 0
