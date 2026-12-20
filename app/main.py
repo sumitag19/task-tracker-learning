@@ -1,4 +1,3 @@
-
 from fastapi import FastAPI, HTTPException
 
 from app.models import Task, TaskCreate, TaskUpdate  # NEW: the order forms
@@ -29,8 +28,10 @@ def create_task(new_task: TaskCreate) -> Task:
 
 # NEW: list all tasks
 @app.get("/tasks")
-def list_tasks() -> list[Task]:
-    return tasks
+def list_tasks(done: bool | None = None) -> list[Task]:
+    if done is None:
+        return tasks
+    return [task for task in tasks if task.done == done]
 
 
 @app.get("/tasks/{task_id}")
