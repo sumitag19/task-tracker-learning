@@ -1,11 +1,9 @@
+import pytest
 from fastapi.testclient import TestClient
-
-from app.main import app
+from app import main
+from app.main import app,find_task,TaskNotFoundError
 
 client = TestClient(app)
-import pytest
-
-from app import main
 
 
 @pytest.fixture(autouse=True)
@@ -187,3 +185,33 @@ def test_filter_with_invalid_value_is_rejected():
     response = client.get("/tasks?done=maybe")
 
     assert response.status_code == 422
+
+
+
+def test_get_missing_task_logs_warning(caplog):
+    response = client.get("/tasks/99")
+
+    assert response.status_code == 404
+    assert "Task 99 not found" in caplog.text    
+
+
+def test_unexpected_error_returns_clean_500(caplog, monkeypatch):
+    def broken(task_id):
+        raise ZeroDivisionError("boom")
+    monkeypatch.setattr("app.main.find_task", broken)
+
+    safe_client = TestClient(app, raise_server_exceptions=False)
+    response = safe_client.get("/tasks/1")
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal Server Error"}
+    assert "Unhandled error on GET /tasks/1" in caplog.text
+
+def test_find_task_returns_the_matching_task():
+    created = client.post("/tasks", json={"title": "Buy milk"}).json()
+    found = find_task(created["id"])
+    assert found.title == "Buy milk"
+
+def test_find_task_raises_when_missing():
+    with pytest.raises(TaskNotFoundError):
+        find_task(99)    
