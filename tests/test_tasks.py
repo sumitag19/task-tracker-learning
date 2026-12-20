@@ -150,3 +150,10 @@ def test_patch_title_shorter_than_5_is_rejected():
 def test_list_starts_empty():
     response = client.get("/tasks")
     assert response.json() == []
+
+
+def test_get_missing_task_logs_warning(caplog):
+    response = client.get("/tasks/99")
+
+    assert response.status_code == 404
+    assert "Task 99 not found" in caplog.text    

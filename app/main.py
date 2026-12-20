@@ -1,5 +1,14 @@
 
 from fastapi import FastAPI, HTTPException
+import logging
+
+logging.basicConfig(
+    level = logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+
+logger = logging.getLogger(__name__)
+logger.info("Task Tracker App starting")
 
 from app.models import Task, TaskCreate, TaskUpdate  # NEW: the order forms
 
@@ -24,6 +33,7 @@ def create_task(new_task: TaskCreate) -> Task:
     task = Task(id=next_id, **new_task.model_dump())
     next_id = next_id + 1
     tasks.append(task)
+    logger.info("Task Created: id=%s title=%s",task.id,task.title)
     return task
 
 
@@ -38,6 +48,7 @@ def get_task(task_id: int) -> Task:
     for task in tasks:
         if task.id == task_id:
             return task
+    logger.warning("Task %s not found",task_id)    
     raise HTTPException(status_code=404, detail="Task not found")
 
 
