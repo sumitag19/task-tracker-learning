@@ -27,6 +27,17 @@ class TaskNotFoundError(Exception):
         self.task_id = task_id
         super().__init__(f"Task {task_id} not found")
 
+class DuplicateTaskError(Exception):
+    def __init__(self, title: str):
+        self.title = title
+        super().__init__(f"Task cannot be created with same title {title}")
+
+@app.exception_handler(DuplicateTaskError)
+async def handle_duplicate_task(request: Request, exc: DuplicateTaskError):
+    logger.warning("Task cannot be created with same title %s", exc.title)
+    return JSONResponse(status_code=409, content={"detail": "A task with this title already exists"})
+
+
 def find_task(task_id: int) -> Task:
     for task in tasks:
         if task.id == task_id:
@@ -37,6 +48,8 @@ def find_task(task_id: int) -> Task:
 async def handle_task_not_found(request: Request, exc: TaskNotFoundError):
     logger.warning("Task %s not found", exc.task_id)
     return JSONResponse(status_code=404, content={"detail": "Task not found"})
+
+
 
 @app.exception_handler(Exception)
 async def handle_unexpected_error(request: Request, exc: Exception):
@@ -56,11 +69,14 @@ def health() -> dict[str, str]:
 @app.post("/tasks", status_code=201)
 def create_task(new_task: TaskCreate) -> Task:
     global next_id
-    task = Task(id=next_id, **new_task.model_dump())
+    tasknew = Task(id=next_id, **new_task.model_dump())
+    for task in tasks:
+        if task.title.lower() == tasknew.title.lower():
+            raise DuplicateTaskError(tasknew.title)    
     next_id = next_id + 1
-    tasks.append(task)
-    logger.info("Task Created: id=%s title=%s", task.id, task.title)
-    return task
+    tasks.append(tasknew)
+    logger.info("Task Created: id=%s title=%s", tasknew.id, tasknew.title)
+    return tasknew
 
 
 # NEW: list all tasks
@@ -111,6 +127,10 @@ def delete_task(task_id: int) -> None:
 def update_task(task_id: int, update: TaskUpdate) -> Task:
     task = find_task(task_id)
 
+    for other in tasks:
+        if update.title is not None and update.title.lower() == other.title.lower() and task_id != other.id:
+            raise DuplicateTaskError(update.title)        
+    
     if update.title is not None:
         task.title = update.title
     if update.done is not None:
