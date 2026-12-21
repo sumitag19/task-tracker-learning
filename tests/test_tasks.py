@@ -235,8 +235,18 @@ def test_duplicate_title_ignores_case():
 
 def test_patch_to_duplicate_title_returns_409():
     client.post("/tasks", json={"title": "Buy milk"})
-    second = client.post("/tasks", json={"title": "Call bank"}).json()
+    created = client.post("/tasks", json={"title": "Call bank"}).json()
 
-    response = client.patch(f"/tasks/{second['id']}", json={"title": "Buy milk"})
+    response = client.patch(f"/tasks/{created['id']}", json={"title": "Buy milk"})
 
     assert response.status_code == 409    
+
+
+def test_patch_update_completedtask_returns_409():
+    created = client.post("/tasks", json={"title": "Buy milk"}).json()
+    task_completion = client.patch(f"/tasks/{created['id']}", json={"done": True}).json()
+
+    response = client.patch(f"/tasks/{task_completion['id']}", json={"title": "Buy milk"})
+
+    assert response.status_code == 409     
+    assert response.json() == {"detail": "Completed tasks cannot be changed"}

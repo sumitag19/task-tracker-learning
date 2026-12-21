@@ -27,6 +27,7 @@ class TaskNotFoundError(Exception):
         self.task_id = task_id
         super().__init__(f"Task {task_id} not found")
 
+
 class DuplicateTaskError(Exception):
     def __init__(self, title: str):
         self.title = title
@@ -36,6 +37,16 @@ class DuplicateTaskError(Exception):
 async def handle_duplicate_task(request: Request, exc: DuplicateTaskError):
     logger.warning("Task cannot be created with same title %s", exc.title)
     return JSONResponse(status_code=409, content={"detail": "A task with this title already exists"})
+
+class TaskAlreadyDoneError(Exception):
+    def __init__(self, task_id: int):
+        self.task_id = task_id
+        super().__init__(f"Task {task_id} is completed and cannot be changed")
+
+@app.exception_handler(TaskAlreadyDoneError)
+async def handle_task_already_done(request: Request, exc: TaskAlreadyDoneError):
+    logger.warning("Task %s is completed and cannot be changed", exc.task_id)
+    return JSONResponse(status_code=409, content={"detail": "Completed tasks cannot be changed"})
 
 
 def find_task(task_id: int) -> Task:
@@ -126,6 +137,8 @@ def delete_task(task_id: int) -> None:
 @app.patch("/tasks/{task_id}")
 def update_task(task_id: int, update: TaskUpdate) -> Task:
     task = find_task(task_id)
+    if task.done:
+        raise TaskAlreadyDoneError(task_id)
 
     for other in tasks:
         if update.title is not None and update.title.lower() == other.title.lower() and task_id != other.id:
