@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 from app import main
+from app.auth import get_claims
 from app.main import app,find_task,TaskNotFoundError
 
 client = TestClient(app)
@@ -250,3 +251,22 @@ def test_patch_update_completedtask_returns_409():
 
     assert response.status_code == 409     
     assert response.json() == {"detail": "Completed tasks cannot be changed"}
+
+
+def test_list_tasks_without_token_returns_401():
+    app.dependency_overrides.clear()          # remove the fake, so it's like a real request
+    response = client.get("/tasks")
+    assert response.status_code == 401    
+
+
+def test_create_task_with_read_only_role_returns_403():
+    app.dependency_overrides[get_claims] = lambda: {"appid": "reader-app", "roles": ["Tasks.Read"]}
+    response = client.post("/tasks", json={"title": "Should be blocked"})
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Insufficient permissions"}
+
+
+def test_list_tasks_without_token_returns_200():
+    # app.dependency_overrides.clear()          # remove the fake, so it's like a real request
+    response = client.get("/tasks")
+    assert response.status_code == 200            

@@ -1,9 +1,10 @@
 import logging
 
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
-
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse 
 from app.models import Task, TaskCreate, TaskUpdate  # NEW: the order forms
+
+from app.auth import get_claims, require_role
 
 logging.basicConfig(
     level=logging.INFO,
@@ -13,14 +14,19 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 logger.info("Task Tracker App starting")
 
-
-
 app = FastAPI(title="Task Tracker API", version="0.1.0")
 
 # NEW: our "storage shelf". A plain Python list that lives in memory.
 # It's wiped every time the server restarts. A real database comes in phase 4.
 tasks: list[Task] = []
 next_id = 1  # the next id to hand out; only ever increases
+
+
+
+@app.get("/whoami")
+def whoami(claims: dict = Depends(get_claims)):
+    return {"appid": claims.get("appid"), "roles": claims.get("roles", [])}
+
 
 class TaskNotFoundError(Exception):
     def __init__(self, task_id: int):
@@ -77,7 +83,7 @@ def health() -> dict[str, str]:
 
 
 # NEW: create a task
-@app.post("/tasks", status_code=201)
+@app.post("/tasks", status_code=201,dependencies=[Depends(require_role("Tasks.Write"))])
 def create_task(new_task: TaskCreate) -> Task:
     global next_id
     tasknew = Task(id=next_id, **new_task.model_dump())
@@ -91,7 +97,7 @@ def create_task(new_task: TaskCreate) -> Task:
 
 
 # NEW: list all tasks
-@app.get("/tasks")
+@app.get("/tasks", dependencies=[Depends(require_role("Tasks.Read"))])
 def list_tasks(done: bool | None = None) -> list[Task]:
     if done is None:
         return tasks
@@ -106,7 +112,7 @@ def list_tasks(done: bool | None = None) -> list[Task]:
 #     logger.warning("Task %s not found",task_id)    
 #     raise HTTPException(status_code=404, detail="Task not found")
 
-@app.get("/tasks/{task_id}")
+@app.get("/tasks/{task_id}", dependencies=[Depends(require_role("Tasks.Read"))])
 def get_task(task_id: int) -> Task:
     return find_task(task_id)
 
@@ -118,7 +124,7 @@ def get_task(task_id: int) -> Task:
 #             return
 #     raise HTTPException(status_code=404, detail="Task not found")
 
-@app.delete("/tasks/{task_id}", status_code=204)
+@app.delete("/tasks/{task_id}", status_code=204,dependencies=[Depends(require_role("Tasks.Write"))])
 def delete_task(task_id: int) -> None:
     task = find_task(task_id)
     tasks.remove(task)
@@ -134,7 +140,7 @@ def delete_task(task_id: int) -> None:
 #             return task
 #     raise HTTPException(status_code=404, detail="Task not found")
 
-@app.patch("/tasks/{task_id}")
+@app.patch("/tasks/{task_id}",dependencies=[Depends(require_role("Tasks.Write"))])
 def update_task(task_id: int, update: TaskUpdate) -> Task:
     task = find_task(task_id)
     if task.done:
