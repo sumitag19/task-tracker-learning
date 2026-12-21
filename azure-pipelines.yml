@@ -1,20 +1,44 @@
 trigger:
-  - main                     # CI on every merge to main
-
+  - main
 pr:
-  - main                     # and on every PR targeting main
+  - main
 
 pool:
   vmImage: ubuntu-latest
 
-steps:
-  - task: UsePythonVersion@0          # AzDO's built-in "install Python" task
-    inputs:
-      versionSpec: "3.11"
-    displayName: "Use Python 3.11"
+stages:
+  - stage: CI
+    jobs:
+      - job: Test
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: "3.11"
+          - script: pip install -r requirements.txt
+            displayName: "Install dependencies"
+          - script: pytest
+            displayName: "Run tests"
+          - task: ArchiveFiles@2 # zip the code
+            inputs:
+              rootFolderOrFile: $(System.DefaultWorkingDirectory)
+              includeRootFolder: false
+              archiveFile: $(Build.ArtifactStagingDirectory)/app.zip
+          - publish: $(Build.ArtifactStagingDirectory)/app.zip
+            artifact: drop # hand the zip to the next stage
 
-  - script: pip install -r requirements.txt
-    displayName: "Install dependencies"
-
-  - script: pytest
-    displayName: "Run tests"
+  - stage: Deploy
+    dependsOn: CI
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: DeployWebApp
+        steps:
+          - download: current
+            artifact: drop
+          - task: AzureWebApp@1
+            inputs:
+              azureSubscription: sc-tasktracker-learn # your service connection
+              appType: webAppLinux
+              appName: tasktracker-sumit-webapp
+              package: $(Pipeline.Workspace)/drop/app.zip
+              appSettings: -SCM_DO_BUILD_DURING_DEPLOYMENT true
+              startUpCommand: python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
