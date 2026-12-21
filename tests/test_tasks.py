@@ -214,4 +214,39 @@ def test_find_task_returns_the_matching_task():
 
 def test_find_task_raises_when_missing():
     with pytest.raises(TaskNotFoundError):
-        find_task(99)    
+        find_task(99)  
+
+
+def test_duplicate_title_returns_409():
+    client.post("/tasks", json={"title": "Buy milk"})
+
+    response = client.post("/tasks", json={"title": "Buy milk"})
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "A task with this title already exists"}
+
+
+def test_duplicate_title_ignores_case():
+    client.post("/tasks", json={"title": "Buy milk"})
+
+    response = client.post("/tasks", json={"title": "buy milk"})   # same words, different case
+
+    assert response.status_code == 409   
+
+def test_patch_to_duplicate_title_returns_409():
+    client.post("/tasks", json={"title": "Buy milk"})
+    created = client.post("/tasks", json={"title": "Call bank"}).json()
+
+    response = client.patch(f"/tasks/{created['id']}", json={"title": "Buy milk"})
+
+    assert response.status_code == 409    
+
+
+def test_patch_update_completedtask_returns_409():
+    created = client.post("/tasks", json={"title": "Buy milk"}).json()
+    task_completion = client.patch(f"/tasks/{created['id']}", json={"done": True}).json()
+
+    response = client.patch(f"/tasks/{task_completion['id']}", json={"title": "Buy milk"})
+
+    assert response.status_code == 409     
+    assert response.json() == {"detail": "Completed tasks cannot be changed"}
